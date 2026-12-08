@@ -11,7 +11,8 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Baixar repositório
+        uses: actions/checkout@v4
 
       - name: Configurar Java
         uses: actions/setup-java@v4
@@ -34,39 +35,44 @@ jobs:
         run: |
           unzip -q GralatTracker_Android_Projeto.zip -d projeto
           SETTINGS=$(find projeto -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
+
           if [ -z "$SETTINGS" ]; then
-            echo "Arquivo settings.gradle não encontrado"
+            echo "Projeto Android não encontrado"
             exit 1
           fi
+
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Corrigir compatibilidade Java e Kotlin
+      - name: Corrigir Java e Kotlin
         run: |
           FILE="$PROJECT_DIR/app/build.gradle"
+
           if [ ! -f "$FILE" ]; then
-            echo "Arquivo app/build.gradle não encontrado"
+            echo "build.gradle não encontrado"
             exit 1
           fi
+
           cat >> "$FILE" <<'EOF'
 
           android {
               compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
+                  sourceCompatibility JavaVersion.VERSION_1_8
+                  targetCompatibility JavaVersion.VERSION_1_8
               }
               kotlinOptions {
-                  jvmTarget = '17'
+                  jvmTarget = '1.8'
               }
           }
           EOF
 
-      - name: Compilar
+      - name: Gerar APK
         run: gradle -p "$PROJECT_DIR" assembleDebug
 
-      - name: Salvar APK
+      - name: Disponibilizar APK
         uses: actions/upload-artifact@v4
         with:
           name: GralatTracker-APK
           path: projeto/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
           
