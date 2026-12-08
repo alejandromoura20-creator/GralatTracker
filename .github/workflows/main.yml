@@ -22,9 +22,8 @@ jobs:
       - name: Configurar Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Instalar pacotes Android
-        run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Instalar pacotes
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -34,14 +33,46 @@ jobs:
       - name: Extrair projeto
         run: |
           unzip -q GralatTracker_Android_Projeto.zip -d projeto
-          SETTINGS=$(find projeto \( -name settings.gradle -o -name settings.gradle.kts \) -type f | head -n 1)
+          SETTINGS=$(find projeto -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
           if [ -z "$SETTINGS" ]; then
-            echo "Projeto Android não encontrado"
+            echo "Projeto não encontrado"
             exit 1
           fi
           echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
 
-      - name: Compilar APK
+      - name: Substituir configuração Android
+        run: |
+          FILE="$PROJECT_DIR/app/build.gradle"
+          cat > "$FILE" <<'EOF'
+          plugins {
+              id 'com.android.application'
+              id 'org.jetbrains.kotlin.android'
+          }
+
+          android {
+              namespace 'com.gralattracker'
+              compileSdk 35
+
+              defaultConfig {
+                  applicationId 'com.gralattracker'
+                  minSdk 26
+                  targetSdk 35
+                  versionCode 1
+                  versionName '0.1-prototype'
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = '17'
+              }
+          }
+          EOF
+
+      - name: Gerar APK
         run: gradle -p "$PROJECT_DIR" assembleDebug
 
       - name: Salvar APK
@@ -49,4 +80,5 @@ jobs:
         with:
           name: GralatTracker-APK
           path: projeto/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
           
