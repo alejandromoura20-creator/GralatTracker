@@ -4,16 +4,14 @@ name: Gerar APK Android
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Baixar projeto
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Configurar Java
         uses: actions/setup-java@v4
@@ -33,9 +31,13 @@ jobs:
         run: |
           unzip -q GralatTracker_Android_Projeto.zip -d projeto
           SETTINGS=$(find projeto -name settings.gradle -o -name settings.gradle.kts | head -n 1)
-          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> $GITHUB_ENV
+          if [ -z "$SETTINGS" ]; then
+            echo "Arquivo settings.gradle não encontrado"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
 
-      - name: Compilar APK
+      - name: Compilar
         run: gradle -p "$PROJECT_DIR" assembleDebug
 
       - name: Salvar APK
