@@ -19,8 +19,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Configurar Android
-        uses: android-actions/setup-android@v3
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Instalar pacotes Android
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -30,12 +33,33 @@ jobs:
       - name: Extrair projeto
         run: |
           unzip -q GralatTracker_Android_Projeto.zip -d projeto
-          SETTINGS=$(find projeto -name settings.gradle -o -name settings.gradle.kts | head -n 1)
+          SETTINGS=$(find projeto -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
           if [ -z "$SETTINGS" ]; then
             echo "Arquivo settings.gradle não encontrado"
             exit 1
           fi
-          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Corrigir compatibilidade Java e Kotlin
+        run: |
+          FILE="$PROJECT_DIR/app/build.gradle"
+          if [ ! -f "$FILE" ]; then
+            echo "Arquivo app/build.gradle não encontrado"
+            exit 1
+          fi
+          cat >> "$FILE" <<'EOF'
+
+          android {
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = '17'
+              }
+          }
+          EOF
 
       - name: Compilar
         run: gradle -p "$PROJECT_DIR" assembleDebug
